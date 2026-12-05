@@ -18,7 +18,7 @@ def plan(run_id: str, actor=Depends(identity)):
         run = require_run(conn, run_id, succeeded=True)
         review = read_review(conn, run_id)
     return {"run_id": run_id, "project": PROFILE["title"], "review": review,
-            "items": run["result"]["items"]}
+            "roster": run["result"].get("roster", []), "items": run["result"]["items"]}
 
 
 @router.post("/{run_id}/review", status_code=201)

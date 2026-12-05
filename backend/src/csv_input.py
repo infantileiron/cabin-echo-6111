@@ -6,7 +6,12 @@ from src.business.profile import PROFILE
 
 MAX_BYTES = 1024 * 1024
 MAX_ROWS = 5000
-FIELDS = {"case_id": "category", "cohort": "category", **PROFILE["fields"]}
+OPTIONAL_FIELDS = {
+    "fan_id": "optional_category",
+    "shift_id": "optional_category",
+    "test_seq": "optional_number",
+}
+FIELDS = {"case_id": "category", "cohort": "category", **PROFILE["fields"], **OPTIONAL_FIELDS}
 
 
 def _parse_cell(value, kind):

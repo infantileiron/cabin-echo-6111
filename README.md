@@ -49,6 +49,9 @@ NGINX 提供本机 HTTP 入口，PostgreSQL 保存数据版本、计算和签审
 | 记录复核 | `POST /api/plans/{run_id}/review`，JSON 为 `{"decision":"approved","note":"已核对明细"}`，退回用 `returned` |
 | 导出已签发的工作清单 | `GET /api/plans/{run_id}/export` |
 
+run 结果含 `items`（每条读数的判读，标注 `fan_id`、`is_first_test`、`first_test_case_id`）
+与 `roster`（按首测封存的试运名单，含班次与复测行）；`GET /api/plans/{run_id}` 一并返回 `roster`。
+
 数据导入按内容哈希去重。CSV 须包含下列字段和唯一的 `case_id`。
 `cohort` 接受 `history`（参考或训练）和 `candidate`（待计算）。
 
@@ -60,6 +63,39 @@ NGINX 提供本机 HTTP 入口，PostgreSQL 保存数据版本、计算和签审
 | `radial_mm_s` | number |
 | `peak_hz` | number |
 | `sound_dba` | number |
+
+下列可选字段用于封存名单与拆检对账；缺省时 `fan_id` 退回 `case_id`、
+`shift_id` 退回 `default`、`test_seq` 退回 0。
+
+| 可选字段 | 类型 | 说明 |
+|---|---|---|
+| `fan_id` | optional category | 同一台风机的稳定标识，跨批复测同台据此去重 |
+| `shift_id` | optional category | 开班/班次标识，拆检统计按首测所在班归组 |
+| `test_seq` | optional number | 同台测试次序，最小值为首测 |
+
+### 封存名单与拆检对账口径
+
+- **开班按首测判读封存试运名单**：每台风机（`fan_id`）只取 `test_seq` 最小的首测行判读，
+  首测动作为“交台架负责人复核试运”才进名单；同台跨批复测只算一台，复测通过也不新增。
+- **首测风机历史读数剔除**：凡参加首测的风机，其 `history` 读数（无论批次）
+  都不进入拟合与校准；run 结果的 `excluded_history_rows` 记录剔除数。
+- **拆检单先到先采信**：同台第一张拆检单先采信，之后普通拆检单仅留痕。
+- **同时相反转未定**：两名检验员在同一 `submitted_at` 提交同台相反结论时，
+  该台重新计为 `pending`，已采信结论同时作废，等复核定案。
+- **复核定案终局**：`kind=review` 的事件给出终局结论，其后事件全部忽略。
+- **晚到归原班**：班次由封存名单中首测所在 `shift_id` 决定，与拆检提交时间无关。
+- **故障比例上下界**：分母为该班封存名单台数；下界只计已定故障，
+  上界把未定（含一张单都没到的 `unknown_fan`）也视为可能故障。
+
+| 拆检流程 | 请求 |
+|---|---|
+| 提交拆检单/复核（批量 ≤100，`kind` 为 `inspection` 或 `review`） | `POST /api/runs/{run_id}/inspections` |
+| 查阅拆检事件流 | `GET /api/runs/{run_id}/inspections` |
+| 每台状态与分班故障比例上下界 | `GET /api/runs/{run_id}/inspection-stats` |
+
+拆检事件体：`event_id`（同 run 唯一）、`fan_id`（须在封存名单内）、`kind`、
+`verdict`（`fault`/`ok`）、`inspector`、带时区的 `submitted_at`、可选 `note`。
+复核定案（`review`）仅 reviewer 可提交。
 
 ## 模型参数
 
@@ -73,3 +109,12 @@ NGINX 提供本机 HTTP 入口，PostgreSQL 保存数据版本、计算和签审
 `uvicorn src.main:app` 和 `python -m src.worker`。
 
 停止栈用 `docker compose down`。项目采用 [MIT](LICENSE)。
+
+## 测试
+
+```sh
+cd backend && python3 -I -m pytest tests/ -q
+```
+
+纯业务对账与名单逻辑（`src/business/`）、CSV 可选列、接口契约以及基于内存
+SQLite + 依赖覆盖的接口级流程（落账→同时相反转未定→复核定案→上下界）均在 `backend/tests/`。

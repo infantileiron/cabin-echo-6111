@@ -18,10 +18,22 @@ PROFILE = {
         "08:25 查阅 CE-02 的轴频对齐和高振幅证据。",
         "08:30 给 CE-03 补排两次相同档位复验，CE-05 补参考批次。",
         "08:40 签发试运转和隔离两类交接行，保留版本与复验结果。",
+        "开班按首测判读封存试运名单，同台跨批复测只算一台；首测风机的历史读数不进拟合与校准。",
+        "拆检单按到达序归回原班；首张先采信，同时相反结论转未定，复核定案后更新故障比例上下界。",
     ],
     "fields": {
         "fan_family": "category", "bench_batch": "category", "rpm": "number",
         "radial_mm_s": "number", "peak_hz": "number", "sound_dba": "number",
     },
+    "optional_fields": {
+        "fan_id": "同一台风机的稳定标识；缺省用 case_id。跨批复测同台据此去重",
+        "shift_id": "开班/班次标识；缺省为 default。拆检统计按首测所在班归组",
+        "test_seq": "同台风机的测试次序整数；最小值为首测，缺省 0",
+    },
     "options": {"tail_fraction": "校准尾部分位 0.03 至 0.30，默认 0.10"},
+    "inspection": {
+        "events": "inspection 拆检单（first sheet 先采信）与 review 复核定案（final）",
+        "verdicts": "fault 查出故障，ok 未查出故障；同时到达的相反结论置未定 pending",
+        "bounds": "分母为该班封存试运名单台数；未定台分别计入下界外与上界内",
+    },
 }

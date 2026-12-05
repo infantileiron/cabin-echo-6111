@@ -18,6 +18,7 @@ LOG = logging.getLogger(__name__)
 def evaluate(rows, options):
     result = calculate(rows, options)
     items = result["items"]
+    roster = result["roster"]
     case_ids = {row["case_id"] for row in rows}
     item_ids = {item["case_id"] for item in items}
     if not items or len(items) != len(item_ids) or not item_ids <= case_ids:
@@ -26,6 +27,12 @@ def evaluate(rows, options):
         not isinstance(item["action"], str) or not item["action"].strip() for item in items
     ):
         raise ValueError("Calculation produced invalid metrics or disposition")
+    roster_fans = [entry["fan_id"] for entry in roster]
+    if len(roster_fans) != len(set(roster_fans)):
+        raise ValueError("Frozen trial roster contains a duplicated fan")
+    first_tests = {item["first_test_case_id"] for item in items}
+    if any(entry["first_test_case_id"] not in first_tests for entry in roster):
+        raise ValueError("Roster entry is not backed by a first-test disposition")
     json.dumps(result, allow_nan=False)
     return result
 
